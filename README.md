@@ -1,6 +1,12 @@
 # OctoPrint-PrusaLevelingGuide
 
-This plugin is for guiding the user through fine adjustments of the bed.  Some of these mods are linked in the Guides section below.  This plugin is only intended for the Prusa MK3 and its variants (MK3, MK3S, MK3S+).  It does not support the partial upgrade MK3.5.
+This plugin guides you through fine adjustments of the bed. Some of these mods are linked in the Guides section below. It supports Prusa MK3 family (MK3/MK3S/MK3S+) and MK3.5 (xBuddy) firmware for reading mesh reports.
+
+## Supported Printers
+
+- Einsy (MK3/MK3S/+): Uses `G80`/`G81` for mesh probing/reporting.
+- xBuddy (MK3.5): Uses `G29` to probe and `G29 T` to print the mesh report.
+- Other models/firmware: Not officially supported. The plugin expects mesh reports in the classic `G81` or xBuddy `G29 T` formats.
 
 ## Setup
 
@@ -14,13 +20,12 @@ or manually using this URL:
 
 * [Silicone Mod for the MK3](https://www.schweinert.com/silicone-bed-level-mod-prusa-mk3)
 * [Silicone Mod for the MINI](https://github.com/bbbenji/PMSBLM)
-* [Nylock Mod for the MK3S](https://www.rearvuemirror.com/guides/nylock-mod-for-the-mk3s)
+* [Nylock Mod for the MK3S](https://www.jackvmakes.com/guides/nylock-mod-for-the-mk3s)
 * [Bed Leveling without Wave Springs](https://github.com/PrusaOwners/prusaowners/wiki/Bed_Leveling_without_Wave_Springs)
 
 ## Known Issues
-* Installation may silently fail due to missing system dependencies. **You should upgrade to OctoPi 0.18+** or SSH into your pi and run the command `sudo apt install libatlas3-base`.
-* This plugin will calculate the relative values for you and will not work with firmware modifications that change the G81 response.
-* Z Calibration can effect bed leveling. If you re-calibrate your Z-axis after leveling your bed, it might look like the whole left or right side of the bed is suddenly higer/lower than the other side. The reason for this is, that the Z-axis leadscrews might have changed their angular position relative to each other due to soft mechanical upper stops. If this is the case, try to rotate one of the leadscrews by hand by one or two clicks instead of re-adjusting the bed again.
+* Installation may silently fail due to missing system dependencies on older images. Prefer upgrading to a modern OctoPi/OctoPrint release. If upgrading is not possible, install linear algebra libs (e.g. `sudo apt install libatlas3-base` on Debian-based systems).
+* This plugin calculates relative values from the printer's mesh report. It will not work with firmware that significantly alters the format of the G81 or G29 T reports.
 
 ## Preheating profiles
 
@@ -30,7 +35,9 @@ The profiles listed for preheating are the temperature profiles defined in octop
 
 ## 7x7 vs 3x3 for adjustments
 
-Previously, this plugin used `G80 N3` to enforce using 3x3 bed leveling in the default gcode.  Without the `N3`, it would use whatever you have configured in the firmware.  The `N3` is no longer in the default settings, but you might still have it configured if you've updated from a previous version.  If you'd like to use what is configured on your printer, make sure the `N3` is *not* present in your settings.
+Previously, this plugin used `G80 N3` to enforce using 3x3 bed leveling in the default gcode. Without the `N3`, it uses whatever you have configured in the firmware. The `N3` is no longer in the default settings, but you might still have it configured if you've updated from a previous version. If you'd like to use what is configured on your printer, make sure the `N3` is not present in your settings.
+
+On xBuddy (MK3.5), larger mesh densities are common. The plugin will parse any N×N mesh (e.g., 7×7 from `G81` or denser grids from `G29 T`) and reduce it to a 3×3 set mapped to your screw locations for adjustment. You do not need to change your firmware’s mesh density for use with this plugin.
 
 ![Mesh gcode settings](mesh_settings.png)
 
@@ -47,20 +54,17 @@ So select your profile and whether to preheat, then click begin adjusting.  The 
 
 Once the UI is updated, the status will change to *Waiting for continue*.  This is your opportunity to adjust the screws.  The raw value view does not provide the direction to turn the screws.  If it's a negative value, loosen the screw.  If it's positive, tighten the screw.
 
-All of the other views will disable an arrow next to the value to show which direction to rotate the screw.  Once you've made your adjustments, click continue to start another mesh check and update the UI with the new values.  If you've gotten your bed to a variance you're happy with, click **Finished**.  If the printer was preheated, this will disable the preheating.
+All of the other views will display an arrow next to the value to show which direction to rotate the screw. Once you've made your adjustments, click continue to start another mesh check and update the UI with the new values. If you've gotten your bed to a variance you're happy with, click **Finished**. If the printer was preheated, this will disable the preheating.
 
-*TODO: Allow configuration of a 'target bed variance' and alert whenever the bed is higher than the target variance - will only work if you configure your print start/print finish gcode to include G81*
+Planned: Allow configuration of a 'target bed variance' and alert whenever the bed is higher than the target variance — this requires including `G81` (Einsy) or `G29 T` (xBuddy) in your print start/finish gcode so the plugin can capture the latest mesh.
 
-You have the option of viewing the values in a table view or overlayed on a photo of the heatbed.  You can also customize whether you view raw values, degrees, decimal turns, or factional turns.
+You have the option of viewing the values in a table view or overlaid on a photo of the heatbed. You can also customize whether you view raw values, degrees, decimal turns, or fractional turns.
 
 **Configuration View**
 ![Config View](config.png)
 
-**Beta Bed View**
-![Beda view](bed.png)
-
-**Bed View**
-![Bed view](bed_old.png)
+**Photo Bed View**
+![Bed view](bed.png)
 
 **Table View**
 ![Table view](table.png)
@@ -72,6 +76,21 @@ You have the option of viewing the values in a table view or overlayed on a phot
 
 The configuration tab allows you to customize the gcode for mesh leveling similar to the PrusaMeshMap plugin.
 
+Preset helper: A visible "Presets" selector is available above the script box.
+
+- Choose "Prusa MK3.5 (xBuddy)" to autofill the correct sequence using `G29`/`G29 T`.
+- Choose "Prusa MK3/MK3S(+) (Einsy)" to autofill the classic `G80`/`G81` sequence.
+
+Click Apply, then Save settings. You can also customize the parking move in "Move gcode" (default `G1 Z60 Y210 F6000`) to improve access to the front screws for your setup.
+
+## MK3.5 (xBuddy) Quick Start
+
+1. Go to Settings → Prusa Leveling Guide → Presets and choose the xBuddy preset, then Apply and Save.
+2. What it runs: `G28` (home), `M400` (wait), `G29` (probe mesh), `G29 T` (print mesh report).
+3. Optional but recommended: enable preheat and select a temperature profile for more accurate fine tuning.
+4. Open the plugin tab and click "Begin Adjusting". The plugin will probe, park (using your Move gcode), and display per-screw directions.
+5. Adjust, click Continue to re-probe, and repeat until the variance meets your target. Click Finished to stop (preheat is turned off if enabled).
+
 ![Configuration](settings.png)
 
 ## Inspirations
@@ -82,12 +101,26 @@ The configuration tab allows you to customize the gcode for mesh leveling simila
 - [g81_relative](https://github.com/pcboy/g81_relative) This is the site I originally used for converting my g81 values to relative numbers.  This is what inspired me to add all the different calculation types.
 
 
-## G81 Output Handler
+## Mesh Output Handler
 
-Just like the PrusaMeshMap plugin, this plugin has a handler that is watching output received from the printer **at all times**. This means you can place a G81 in octoprint's or your slicer's start or stop gcode and the plugin will update its values after every print.
+Just like the PrusaMeshMap plugin, this plugin has a handler that is watching output received from the printer **at all times**. Add a mesh report command to your start/stop gcode to refresh the plugin automatically after each print:
 
-## Z Calibration can effect bed leveling
+- Einsy (MK3/MK3S/+): add `G81`
+- xBuddy (MK3.5): add `G29 T`
+
+Example (end gcode):
+
+```
+; Report mesh to OctoPrint plugin
+G29 T ; xBuddy (MK3.5)
+; or
+G81   ; Einsy (MK3/MK3S/+)
+```
+
+Note: On xBuddy, `G29` performs probing but does not print the mesh; only `G29 T` prints the table that the plugin parses.
+
+## Z Calibration can affect bed leveling
 
 Note from *Spacemarine2018*
 
-If you re-calibrate your Z-axis after leveling your bed, it might look like the whole left or right side of the bed is suddenly higer/lower than the other side. The reason for this is, that the Z-axis leadscrews might have changed their angular position relative to each other due to soft mechanical upper stops. If this is the case, try to rotate one of the leadscrews by hand by one or two clicks instead of re-adjusting the bed again.
+If you re-calibrate your Z-axis after leveling your bed, it might look like the whole left or right side of the bed is suddenly higher/lower than the other side. The reason for this is that the Z-axis leadscrews might have changed their angular position relative to each other due to soft mechanical upper stops. If this is the case, try to rotate one of the leadscrews by hand by one or two clicks instead of re-adjusting the bed again.
